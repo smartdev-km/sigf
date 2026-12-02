@@ -55,6 +55,11 @@ def create_app(overrides=None):
 
         return send_from_directory(app.static_folder, "favicon.ico", mimetype="image/x-icon", max_age=86400)
 
+    @app.route("/healthz")
+    def healthz():
+        """Page de contrôle pour l'hébergeur (Render) : répond « ok » sans toucher à la base ni à la session."""
+        return "ok", 200, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}
+
     @app.route("/sw.js")
     def service_worker():
         """Service worker minimal (nécessaire à l'installation de l'application). Il ne met rien en cache : les données foncières restent toujours lues sur le serveur."""
@@ -69,14 +74,14 @@ def create_app(overrides=None):
         if (
             current_user.is_authenticated
             and current_user.doit_changer_mdp
-            and request.endpoint not in ("auth.changer_mdp", "auth.logout", "static", "favicon", "service_worker")
+            and request.endpoint not in ("auth.changer_mdp", "auth.logout", "static", "favicon", "service_worker", "healthz")
         ):
             return redirect(url_for("auth.changer_mdp"))
 
     # La Fonction publique n'accède qu'à la page Titrage (dossiers entrés en titrage : étapes, scans), à la vérification publique et à son profil.
     ENDPOINTS_FONCTION_PUBLIQUE = {
         "main.bienvenue", "titrage.page", "titrage.fiche", "titrage.route_avancer", "titrage.route_retour", "titrage.route_bloquer", "blocages.lever_route",
-        "documents.voir", "main.exemplaire_pdf", "auth.profil", "auth.logout", "auth.changer_mdp", "static", "favicon", "service_worker",
+        "documents.voir", "main.exemplaire_pdf", "auth.profil", "auth.logout", "auth.changer_mdp", "static", "favicon", "service_worker", "healthz",
     }
 
     @app.before_request
