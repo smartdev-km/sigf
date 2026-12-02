@@ -55,19 +55,28 @@ def create_app(overrides=None):
 
         return send_from_directory(app.static_folder, "favicon.ico", mimetype="image/x-icon", max_age=86400)
 
+    @app.route("/sw.js")
+    def service_worker():
+        """Service worker minimal (nécessaire à l'installation de l'application). Il ne met rien en cache : les données foncières restent toujours lues sur le serveur."""
+        from flask import send_from_directory
+
+        rep = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript", max_age=0)
+        rep.headers["Service-Worker-Allowed"] = "/"
+        return rep
+
     @app.before_request
     def forcer_changement_mdp():
         if (
             current_user.is_authenticated
             and current_user.doit_changer_mdp
-            and request.endpoint not in ("auth.changer_mdp", "auth.logout", "static", "favicon")
+            and request.endpoint not in ("auth.changer_mdp", "auth.logout", "static", "favicon", "service_worker")
         ):
             return redirect(url_for("auth.changer_mdp"))
 
     # La Fonction publique n'accède qu'à la page Titrage (dossiers entrés en titrage : étapes, scans), à la vérification publique et à son profil.
     ENDPOINTS_FONCTION_PUBLIQUE = {
         "main.bienvenue", "titrage.page", "titrage.fiche", "titrage.route_avancer", "titrage.route_retour", "titrage.route_bloquer", "blocages.lever_route",
-        "documents.voir", "main.exemplaire_pdf", "auth.profil", "auth.logout", "auth.changer_mdp", "static", "favicon",
+        "documents.voir", "main.exemplaire_pdf", "auth.profil", "auth.logout", "auth.changer_mdp", "static", "favicon", "service_worker",
     }
 
     @app.before_request
