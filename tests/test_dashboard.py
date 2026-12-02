@@ -229,7 +229,10 @@ def test_les_filtres_s_appliquent_a_tout(app, login, jeu):
     assert '<option value="3" selected>' in page and "Réinitialiser" in page
     assert '<option value="2" selected>' not in page and 'name="ile"' not in page                    # le sélecteur d'île est réservé à l'administrateur
     assert '<option value="2" selected>' in login("admin").get("/?ile=2&periode=3").data.decode()
-    assert donnees["activite"]["series"][1]["valeurs"] == [0, 0, 1]                                  # certificats : C seul (île 2), 3 mois
+    # certificats : C seul (île 2), certifié en novembre ; la fenêtre de 3 mois se termine au mois courant, donc la position de novembre dépend de la date du jour
+    ecart = (datetime.today().year * 12 + datetime.today().month) - (d(11, 1).year * 12 + 11)
+    attendu = [1 if i == 2 - ecart else 0 for i in range(3)] if 0 <= ecart <= 2 else [0, 0, 0]
+    assert donnees["activite"]["series"][1]["valeurs"] == attendu
     assert all(l["valeur"] == 0 for l in donnees["pipeline"])
     # les filtres sont en tête de page : TOUT ce qui suit en dépend, y compris les listes « à faire »
     assert "Aucun dossier bloqué" in page and numero(app, jeu["D"]) not in page                       # D est à l'île 1

@@ -227,6 +227,9 @@ ACTES = {
 TYPES_ACTES = {code: titre for code, titre in ACTES.values()}
 
 
+# Points géométriques à collecter sur le terrain pour compléter un ancien dossier
+POINTS_TERRAIN_MINIMUM = 2
+
 # Description du terrain imprimée sur le plan croquis (saisie par le topographe)
 NATURES_TERRAIN = ["Terrain nu", "Terrain bâti", "Terrain cultivé", "Terrain planté (cocoteraie, bananeraie…)", "Terrain clôturé", "Terrain mixte"]
 MODES_LEVE = ["GPS", "Station totale", "Théodolite", "Ruban / décamètre", "Autre"]

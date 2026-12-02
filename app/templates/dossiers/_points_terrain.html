@@ -1,0 +1,97 @@
+{# Carte « Points géométriques (terrain) » d'un ancien dossier. Reçoit `points` (voir app/points.py : contexte) et `d`. #}
+<div class="col-12" id="points-terrain"><div class="card {{ 'border-warning' if points.incomplet }}">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span class="fw-semibold"><i class="bi bi-geo-alt me-1"></i>Points géométriques (terrain)</span>
+    {% if points.requis %}
+      {% if points.incomplet %}<span class="badge text-bg-warning fs-6">Incomplet : {{ points.nb }}/{{ points.minimum }} points</span>
+      {% else %}<span class="badge text-bg-success fs-6"><i class="bi bi-check-lg me-1"></i>Complet : {{ points.nb }} point{{ 's' if points.nb > 1 }}</span>{% endif %}
+    {% else %}<span class="badge text-bg-light border">Non activé</span>{% endif %}
+  </div>
+  <div class="card-body">
+  {% if not points.requis and not points.nb %}
+    <div class="small text-muted mb-2">Ce dossier n'est pas marqué « à compléter sur le terrain ». Activez la collecte pour que des agents ajoutent au moins {{ points.minimum }} points géométriques (coordonnées GPS) : le dossier sera alors incomplet jusqu'à leur ajout, et les points s'afficheront sur la carte.</div>
+    {% if points.peut_activer %}
+    <form method="post" action="{{ url_for('points.route_activer', dossier_id=d.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-warning"><i class="bi bi-geo-alt me-1"></i>Marquer à compléter sur le terrain</button>
+    </form>
+    {% endif %}
+  {% else %}
+    {% if points.incomplet %}
+    <div class="small mb-2">Des agents doivent relever <strong>au moins {{ points.minimum }} points</strong> sur le terrain (par exemple les bornes ou les angles de la parcelle) et les ajouter ici. Le dossier devient complet dès que le nombre est atteint.</div>
+    {% endif %}
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+        <div class="carte-zone" id="zone-carte-points">
+          <div id="carte-points" style="height: 380px;" class="border"></div>
+          <div class="carte-mesure" id="mesure-points" role="status"></div>
+        </div>
+        <div class="small text-muted mt-1">{% if points.peut_ajouter %}Cliquez sur la carte pour remplir les coordonnées du formulaire, ou utilisez « Ma position » sur le terrain.{% else %}Les points relevés sur le terrain sont affichés en orange.{% endif %}</div>
+      </div>
+      <div class="col-lg-5">
+        {% if points.points %}
+        <div class="table-responsive"><table class="table table-sm align-middle small mb-2">
+          <thead class="table-light"><tr><th>Point</th><th>Latitude</th><th>Longitude</th><th>±</th><th></th></tr></thead>
+          <tbody>
+          {% for p in points.points %}
+            <tr>
+              <td>{{ p.nom }}<div class="text-muted">{{ p.cree_par.nom }} · {{ p.releve_le.strftime('%d/%m/%Y') if p.releve_le else p.created_at|dt }}</div>{% if p.note %}<div class="text-muted">{{ p.note }}</div>{% endif %}</td>
+              <td class="text-nowrap">{{ '%.6f'|format(p.latitude) }}</td><td class="text-nowrap">{{ '%.6f'|format(p.longitude) }}</td>
+              <td class="text-nowrap">{{ '%g'|format(p.precision_m) ~ ' m' if p.precision_m is not none else '—' }}</td>
+              <td class="text-end">
+                {% if points.peut_retirer %}
+                <details><summary class="btn btn-sm btn-outline-danger py-0" title="Retirer ce point"><i class="bi bi-x-lg"></i></summary>
+                  <form method="post" action="{{ url_for('points.route_retirer', dossier_id=d.id, point_id=p.id) }}" class="mt-1 text-start">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input class="form-control form-control-sm mb-1" name="motif" maxlength="500" required placeholder="Motif du retrait *">
+                    <button class="btn btn-sm btn-danger">Retirer</button>
+                  </form>
+                </details>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+        {% else %}<div class="small text-muted mb-2">Aucun point enregistré pour l'instant.</div>{% endif %}
+
+        {% if points.peut_ajouter %}
+        <form method="post" action="{{ url_for('points.route_ajouter', dossier_id=d.id) }}" class="border rounded p-2" id="form-point">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="fw-semibold small mb-2">Ajouter un point</div>
+          <div class="row g-2">
+            <div class="col-12"><label class="form-label small mb-1" for="pt-nom">Nom du point</label><input class="form-control form-control-sm" id="pt-nom" name="nom" maxlength="80" placeholder="Ex. : Borne nord-est"></div>
+            <div class="col-6"><label class="form-label small mb-1" for="pt-lat">Latitude *</label><input class="form-control form-control-sm" id="pt-lat" name="latitude" inputmode="decimal" required placeholder="-11.704120"></div>
+            <div class="col-6"><label class="form-label small mb-1" for="pt-lon">Longitude *</label><input class="form-control form-control-sm" id="pt-lon" name="longitude" inputmode="decimal" required placeholder="43.255000"></div>
+            <div class="col-6"><label class="form-label small mb-1" for="pt-prec">Précision (m)</label><input class="form-control form-control-sm" id="pt-prec" name="precision_m" inputmode="decimal" placeholder="5"></div>
+            <div class="col-6"><label class="form-label small mb-1" for="pt-date">Date du relevé</label><input class="form-control form-control-sm" id="pt-date" type="date" name="releve_le"></div>
+            <div class="col-12"><label class="form-label small mb-1" for="pt-note">Note</label><input class="form-control form-control-sm" id="pt-note" name="note" maxlength="300"></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            <button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Ajouter le point</button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" id="btn-ma-position"><i class="bi bi-crosshair me-1"></i>Utiliser ma position</button>
+          </div>
+          <div class="small text-muted mt-1" id="etat-position" role="status"></div>
+        </form>
+        {% endif %}
+        {% if points.retires %}
+        <details class="mt-2"><summary class="small text-muted">Points retirés ({{ points.retires|length }})</summary>
+          <ul class="small mt-1 mb-0">{% for p in points.retires %}<li>{{ p.nom }} · retiré par {{ p.retire_par.nom }} le {{ p.retire_at|dt }} : <em>{{ p.retire_motif }}</em></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+      </div>
+    </div>
+    <script type="application/json" id="donnees-points">{{ points.donnees|tojson }}</script>
+    {% if points.charger_leaflet %}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    {% if GOOGLE_CLE %}
+    <script src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_CLE }}&amp;language=fr"></script>
+    <script src="https://unpkg.com/leaflet.gridlayer.googlemutant@0.14.1/dist/Leaflet.GoogleMutant.js"></script>
+    {% endif %}
+    <script src="{{ url_for('static', filename='js/carte_outils.js') }}"></script>
+    {% endif %}
+    <script src="{{ url_for('static', filename='js/carte_points.js') }}"></script>
+  {% endif %}
+  </div>
+</div></div>

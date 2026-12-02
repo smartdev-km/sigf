@@ -1,8 +1,9 @@
 from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import func
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import aliased
 
+from . import points as Pts
 from . import terrain as Terrain
 from . import titrage as Tit
 from . import constants as C
@@ -19,7 +20,7 @@ from . import verification as V
 from . import workflow as W
 from .audit import audit
 from .extensions import db
-from .models import DocumentEmis, Dossier, Ile, Mutation, MutationPartie, Parcelle, Proprietaire, maintenant
+from .models import DocumentEmis, Dossier, Ile, Mutation, MutationPartie, Parcelle, PointTerrain, Proprietaire, maintenant
 from .storage import StorageError, get_storage
 
 bp = Blueprint("main", __name__)
@@ -53,7 +54,7 @@ def bienvenue():
     if W.peut_creer_dossier(u):
         acces.append(("Nouveau dossier", "Ouvrir un nouveau dossier foncier.", "plus-circle", url_for("main.nouveau_dossier"), None, False))
     if complet:
-        acces.append(("Anciens dossiers", "Les dossiers papier numérisés (reprise de l'existant).", "archive", url_for("main.liste_anciens"), None, False))
+        acces.append(("Anciens dossiers", "Les dossiers papier numérisés (reprise de l'existant).", "archive", url_for("main.liste_anciens"), Pts.nb_incomplets(u) or None, False))
     if W.peut_importer_ancien(u):
         acces.append(("Ancien dossier", "Numériser un dossier papier.", "upload", url_for("main.nouvel_ancien_dossier"), None, False))
     if complet:
@@ -208,9 +209,18 @@ def liste_anciens():
     ile_id = request.args.get("ile", type=int)
     statut = request.args.get("statut", "")
     annee = request.args.get("annee", type=int)
+    completude = request.args.get("completude", "")
+    nb_points = (
+        select(func.count(PointTerrain.id)).where(PointTerrain.dossier_id == Dossier.id, PointTerrain.retire_at.is_(None)).correlate(Dossier).scalar_subquery()
+    )
+    incomplet = and_(Dossier.points_requis.is_(True), Dossier.statut != C.CLOTURE, nb_points < C.POINTS_TERRAIN_MINIMUM)   # à compléter sur le terrain
 
     if ile_id:
         q = q.filter(Parcelle.ile_id == ile_id)
+    if completude == "incomplet":
+        q = q.filter(incomplet)
+    elif completude == "complet":
+        q = q.filter(~incomplet)
     if statut in (C.ARCHIVE, C.CLOTURE):
         q = q.filter(Dossier.statut == statut)
     if annee:
@@ -224,8 +234,9 @@ def liste_anciens():
         "dossiers/liste_anciens.html",
         pagination=pagination,
         iles=W.iles_visibles(current_user),
-        filtres={"q": recherche, "ile": ile_id, "statut": statut, "annee": annee},
+        filtres={"q": recherche, "ile": ile_id, "statut": statut, "annee": annee, "completude": completude},
         total=base.count(),
+        nb_incomplets=base.filter(incomplet).count(),
         nb_scans={d.id: sum(1 for x in d.documents if x.retire_at is None) for d in pagination.items},
         bloques=B.ids_bloques(d.id for d in pagination.items),
     )
@@ -351,7 +362,8 @@ def nouvel_ancien_dossier():
         cles = []
         try:
             d = W.creer_ancien_dossier(
-                current_user, parcelle, proprietaire, f.get("reference_archive"), annee, f.get("notes")
+                current_user, parcelle, proprietaire, f.get("reference_archive"), annee, f.get("notes"),
+                points_requis=f.get("points_requis") == "1",
             )
             Doc.enregistrer(d, fichiers, None, current_user, cles)
             db.session.commit()
@@ -364,7 +376,8 @@ def nouvel_ancien_dossier():
             db.session.rollback()
             Doc.nettoyer(cles)
             raise
-        flash(f"Ancien dossier {d.numero} enregistré avec {len(fichiers)} fichier(s).", "success")
+        flash(f"Ancien dossier {d.numero} enregistré avec {len(fichiers)} fichier(s)." + (
+            f" Il est incomplet : ajoutez au moins {C.POINTS_TERRAIN_MINIMUM} points géométriques relevés sur le terrain." if d.points_requis else ""), "success")
         return redirect(url_for("main.detail_dossier", dossier_id=d.id))
     return _page_formulaire(True, {})
 
@@ -402,6 +415,7 @@ def detail_dossier(dossier_id):
         peut_signaler=B.peut_signaler(current_user, d),
         titrage=Tit.contexte(d, current_user) if Tit.peut_consulter(current_user) else None,
         pieces_avis=Doc.pieces_avis(d),
+        points=Pts.contexte(d, current_user),
         peut_titrage=Tit.peut_consulter(current_user),
         fonction_publique=current_user.role == C.FONCTION_PUBLIQUE,
         peut_decrire=Terrain.peut_decrire(d, current_user),

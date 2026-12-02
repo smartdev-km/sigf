@@ -143,6 +143,26 @@
   }
   carte.on('zoomend', majPoints);
 
+  // ------------------------------------------------------------ points géométriques relevés sur le terrain (anciens dossiers à compléter)
+  var pointsTerrain = L.featureGroup().addTo(carte);
+  function dessinerPointsTerrain(collection) {
+    pointsTerrain.clearLayers();
+    ((collection && collection.features) || []).forEach(function (f) {
+      var p = f.properties, c = f.geometry.coordinates;
+      var m = L.circleMarker([c[1], c[0]], {radius: 7, color: '#ffffff', weight: 2, fillColor: p.incomplet ? '#fd7e14' : '#198754', fillOpacity: 0.95}).addTo(pointsTerrain);
+      m.bindTooltip(p.numero + ' · ' + p.nom + (p.incomplet ? ' (dossier incomplet)' : ''));
+      var boite = document.createElement('div');
+      var titre = document.createElement('strong'); titre.textContent = p.nom; boite.appendChild(titre);
+      var ligneDossier = document.createElement('div'); ligneDossier.className = 'small'; ligneDossier.textContent = p.numero + (p.incomplet ? ' · dossier incomplet' : '');
+      boite.appendChild(ligneDossier);
+      if (p.precision_m != null) { var pr = document.createElement('div'); pr.className = 'small text-muted'; pr.textContent = 'Précision : ± ' + p.precision_m + ' m'; boite.appendChild(pr); }
+      var lien = document.createElement('a'); lien.href = p.url; lien.textContent = 'Ouvrir le dossier'; boite.appendChild(lien);
+      m.bindPopup(boite);
+    });
+    $('nb-points').textContent = ((collection && collection.features) || []).length;
+  }
+  $('f-points').addEventListener('change', function () { if (this.checked) carte.addLayer(pointsTerrain); else carte.removeLayer(pointsTerrain); });
+
   // ------------------------------------------------------------ chargement des parcelles
   fetch('/carte/donnees.json' + (cfg.ile ? '?ile=' + cfg.ile : ''), {credentials: 'same-origin'})
     .then(function (r) { return r.json(); })
@@ -166,7 +186,9 @@
       });
       appliquer();
       majPoints();
-      if (entrees.length) carte.fitBounds(L.featureGroup(entrees.map(function (e) { return e.couche; })).getBounds(), {padding: [20, 20]});
+      dessinerPointsTerrain(data.points);
+      var tous = L.featureGroup(entrees.map(function (e) { return e.couche; }).concat(pointsTerrain.getLayers()));
+      if (tous.getLayers().length) carte.fitBounds(tous.getBounds(), {padding: [20, 20], maxZoom: 19});
       if (data.tronque) $('compte-carte').textContent += ' (limité aux ' + data.features.length + ' premières sur ' + data.total + ')';
     })
     .catch(function () { $('compte-carte').textContent = 'Impossible de charger les parcelles.'; });

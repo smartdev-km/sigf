@@ -335,7 +335,7 @@ def corriger_numero(d, user, champ, valeur):
     )
 
 
-def creer_ancien_dossier(user, parcelle, proprietaire, reference_archive=None, annee=None, notes=None):
+def creer_ancien_dossier(user, parcelle, proprietaire, reference_archive=None, annee=None, notes=None, points_requis=False):
     """Reprise d'un dossier papier : situation actuelle uniquement, hors circuit (option A)."""
     if not peut_importer_ancien(user):
         raise WorkflowError("Vous ne pouvez pas importer d'ancien dossier.")
@@ -349,10 +349,13 @@ def creer_ancien_dossier(user, parcelle, proprietaire, reference_archive=None, a
         reference_archive=(reference_archive or "").strip() or None,
         annee_archive=annee,
         notes=(notes or "").strip() or None,
+        points_requis=bool(points_requis),
     )
     db.session.add(d)
     db.session.flush()
     d.numero = f"SIGF-{datetime.now().year}-{d.id:05d}"
+    if points_requis:
+        audit("points_terrain_requis", "dossier", d.id, nouveau=f"Dossier à compléter sur le terrain ({C.POINTS_TERRAIN_MINIMUM} points minimum)", user=user)
     db.session.add(
         EtapeLog(
             dossier=d,

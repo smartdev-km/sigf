@@ -29,7 +29,7 @@ def create_app(overrides=None):
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    from . import arbre, auth, blocages, carte, signature, terrain, titrage, bornage, corrections, documents, models, mutations, partages, proprietaires, users, verification, views  # noqa: F401
+    from . import arbre, auth, blocages, carte, signature, terrain, titrage, bornage, points, corrections, documents, models, mutations, partages, proprietaires, users, verification, views  # noqa: F401
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(views.bp)
@@ -46,6 +46,7 @@ def create_app(overrides=None):
     app.register_blueprint(terrain.bp)
     app.register_blueprint(titrage.bp)
     app.register_blueprint(bornage.bp)
+    app.register_blueprint(points.bp)
 
     @app.route("/favicon.ico")
     def favicon():
@@ -96,6 +97,8 @@ def create_app(overrides=None):
             "nb_titrage_a_traiter": lambda: titrage.nb_a_traiter(current_user),
             "nb_blocages_actifs": lambda: __import__("app.blocages", fromlist=["nb_actifs"]).nb_actifs(current_user),
             "peut_importer_ancien": W.peut_importer_ancien,
+            "POINTS_TERRAIN_MINIMUM": C.POINTS_TERRAIN_MINIMUM,
+            "nb_anciens_incomplets": lambda: points.nb_incomplets(current_user),
             "formater_part": mutations.formater_part,
             "TYPES_DOCUMENT": C.TYPES_DOCUMENT,
             "PROBLEMES_GROUPES": C.PROBLEMES_GROUPES,

@@ -142,6 +142,8 @@ class Dossier(db.Model):
     notes = db.Column(db.Text)
     # Anciens dossiers papier numérisés
     reference_archive = db.Column(db.String(80), index=True)  # n° du dossier papier d'origine
+    # Ancien dossier « à compléter sur le terrain » : il n'est complet qu'avec au moins POINTS_TERRAIN_MINIMUM points géométriques
+    points_requis = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     annee_archive = db.Column(db.Integer)
 
     valide_par_id = db.Column(db.Integer, db.ForeignKey("users.id"))
@@ -184,6 +186,17 @@ class Dossier(db.Model):
     @property
     def blocages_actifs(self):
         return [b for b in self.blocages if b.leve_at is None]
+
+    @property
+    def points_actifs(self):
+        return [p for p in self.points_terrain if p.retire_at is None]
+
+    @property
+    def incomplet(self):
+        """Ancien dossier à compléter sur le terrain et qui n'a pas encore assez de points géométriques."""
+        from .constants import POINTS_TERRAIN_MINIMUM
+
+        return bool(self.points_requis) and self.origine == "ancien" and len(self.points_actifs) < POINTS_TERRAIN_MINIMUM
 
     @property
     def est_bloque(self):
@@ -400,6 +413,30 @@ class DocumentEmis(db.Model):
     mutation = db.relationship("Mutation", foreign_keys=[mutation_id])
     emis_par = db.relationship("User", foreign_keys=[emis_par_id])
     revoque_par = db.relationship("User", foreign_keys=[revoque_par_id])
+
+
+class PointTerrain(db.Model):
+    """Point géométrique relevé sur le terrain (coordonnées GPS) pour compléter un ancien dossier. Jamais supprimé : « retiré » avec motif."""
+
+    __tablename__ = "points_terrain"
+
+    id = db.Column(db.Integer, primary_key=True)
+    dossier_id = db.Column(db.Integer, db.ForeignKey("dossiers.id"), nullable=False, index=True)
+    nom = db.Column(db.String(80), nullable=False)
+    latitude = db.Column(db.Float, nullable=False)
+    longitude = db.Column(db.Float, nullable=False)
+    precision_m = db.Column(db.Float)                 # précision annoncée par le GPS, en mètres
+    releve_le = db.Column(db.Date)
+    note = db.Column(db.String(300))
+    cree_par_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=maintenant)
+    retire_at = db.Column(db.DateTime, index=True)
+    retire_par_id = db.Column(db.Integer, db.ForeignKey("users.id"))
+    retire_motif = db.Column(db.Text)
+
+    dossier = db.relationship("Dossier", backref=db.backref("points_terrain", order_by="PointTerrain.id"))
+    cree_par = db.relationship("User", foreign_keys=[cree_par_id])
+    retire_par = db.relationship("User", foreign_keys=[retire_par_id])
 
 
 class Bornage(db.Model):

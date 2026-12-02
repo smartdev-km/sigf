@@ -44,7 +44,7 @@ class MutationError(Exception):
 # --------------------------------------------------------------------------
 def dossier_mutable(d):
     """Seuls les dossiers terminés (certifiés) ou repris de l'existant ont des mutations."""
-    return d.statut in (C.CERTIFIE, C.ARCHIVE) and not d.est_bloque   # un problème signalé fige le dossier
+    return d.statut in (C.CERTIFIE, C.ARCHIVE) and not d.est_bloque and not d.incomplet   # un problème signalé ou des points terrain manquants figent le dossier
 
 
 def peut_saisir(user, d):

@@ -357,6 +357,33 @@ def legende_carte():
     return [{"code": k, "label": C.STATUTS[k], "couleur": v} for k, v in COULEURS_CARTE.items()]
 
 
+def _points_terrain_carte(ile_id=None):
+    """Points géométriques relevés sur le terrain (anciens dossiers à compléter) visibles par le compte, en GeoJSON."""
+    from .models import PointTerrain
+
+    q = (
+        W.dossiers_visibles(current_user)
+        .join(PointTerrain, PointTerrain.dossier_id == Dossier.id)
+        .join(Parcelle, Parcelle.id == Dossier.parcelle_id)
+        .filter(PointTerrain.retire_at.is_(None), Dossier.statut != C.CLOTURE)
+    )
+    if ile_id:
+        q = q.filter(Parcelle.ile_id == ile_id)
+    lignes = q.with_entities(Dossier, PointTerrain).order_by(PointTerrain.id).limit(MAX_PARCELLES_CARTE).all()
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [p.longitude, p.latitude]},
+                "properties": {"numero": d.numero, "nom": p.nom, "precision_m": p.precision_m, "incomplet": d.incomplet,
+                               "url": url_for("main.detail_dossier", dossier_id=d.id)},
+            }
+            for d, p in lignes
+        ],
+    }
+
+
 @bp.route("/carte/donnees.json")
 @login_required
 def donnees_generales():
@@ -399,6 +426,6 @@ def donnees_generales():
         }
         for d, g in lignes
     ]
-    r = jsonify({"type": "FeatureCollection", "features": features, "total": total, "tronque": total > len(features)})
+    r = jsonify({"type": "FeatureCollection", "features": features, "total": total, "tronque": total > len(features), "points": _points_terrain_carte(ile_id)})
     r.headers["Cache-Control"] = "no-store"
     return r

@@ -11,9 +11,16 @@
   {% endif %}
 </div>
 
+{% if nb_incomplets %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 py-2" role="alert">
+  <span><i class="bi bi-geo-alt me-1"></i><strong>{{ nb_incomplets }} dossier{{ 's' if nb_incomplets > 1 }}</strong> à compléter sur le terrain (au moins {{ POINTS_TERRAIN_MINIMUM }} points géométriques à collecter).</span>
+  <a class="btn btn-sm btn-warning" href="{{ url_for('main.liste_anciens', completude='incomplet') }}">Voir les dossiers incomplets</a>
+</div>
+{% endif %}
+
 <form class="card card-body mb-3" method="get">
   <div class="row g-2">
-    <div class="{{ 'col-md-4' if current_user.role == C.ADMIN else 'col-md-7' }}"><input class="form-control" name="q" value="{{ filtres.q }}" placeholder="N°, n° du dossier papier, propriétaire, commune…"></div>
+    <div class="{{ 'col-md-3' if current_user.role == C.ADMIN else 'col-md-4' }}"><input class="form-control" name="q" value="{{ filtres.q }}" placeholder="N°, n° du dossier papier, propriétaire, commune…"></div>
     {% if current_user.role == C.ADMIN %}<div class="col-md-3">
       <select class="form-select" name="ile"><option value="">Toutes les îles</option>
         {% for i in iles %}<option value="{{ i.id }}" {{ 'selected' if filtres.ile == i.id }}>{{ i.nom }}</option>{% endfor %}
@@ -23,6 +30,11 @@
       <select class="form-select" name="statut"><option value="">Tous</option>
         <option value="archive" {{ 'selected' if filtres.statut == 'archive' }}>En vigueur</option>
         <option value="cloture" {{ 'selected' if filtres.statut == 'cloture' }}>Clôturés (divisés ou fusionnés)</option>
+      </select></div>
+    <div class="col-md-2">
+      <select class="form-select" name="completude" aria-label="Complétude"><option value="">Complets et incomplets</option>
+        <option value="incomplet" {{ 'selected' if filtres.completude == 'incomplet' }}>Incomplets (à compléter)</option>
+        <option value="complet" {{ 'selected' if filtres.completude == 'complet' }}>Complets</option>
       </select></div>
     <div class="col-md-1"><button class="btn btn-outline-primary w-100">OK</button></div>
   </div>
@@ -39,12 +51,13 @@
         <td>{{ d.proprietaire_label }}</td>
         <td class="small">{{ d.parcelle.ile.nom }}<br>{{ d.parcelle.commune }}{% if d.parcelle.village %} · {{ d.parcelle.village }}{% endif %}</td>
         <td class="text-center"><i class="bi bi-paperclip text-muted"></i> {{ nb_scans[d.id] }}</td>
-        <td>{% if d.statut == C.CLOTURE %}<span class="badge text-bg-secondary">Clôturé</span>{% else %}<span class="badge text-bg-success">En vigueur</span>{% endif %}</td>
+        <td>{% if d.statut == C.CLOTURE %}<span class="badge text-bg-secondary">Clôturé</span>{% else %}<span class="badge text-bg-success">En vigueur</span>{% endif %}
+          {% if d.incomplet %}<div><span class="badge text-bg-warning" title="Au moins {{ POINTS_TERRAIN_MINIMUM }} points géométriques à collecter sur le terrain"><i class="bi bi-geo-alt"></i> Incomplet {{ d.points_actifs|length }}/{{ POINTS_TERRAIN_MINIMUM }}</span></div>{% endif %}</td>
         <td class="text-muted small text-nowrap">{{ d.created_at|dt }}</td>
       </tr>
     {% else %}
       <tr><td colspan="7" class="text-center text-muted py-5">
-        {% if filtres.q or filtres.ile or filtres.statut or filtres.annee %}Aucun ancien dossier ne correspond à ces filtres.
+        {% if filtres.q or filtres.ile or filtres.statut or filtres.annee or filtres.completude %}Aucun ancien dossier ne correspond à ces filtres.
         {% else %}Aucun ancien dossier pour le moment.
           {% if peut_importer_ancien(current_user) %}<div class="mt-3"><a class="btn btn-primary" href="{{ url_for('main.nouvel_ancien_dossier') }}"><i class="bi bi-plus-lg me-1"></i>Ajouter le premier ancien dossier</a></div>{% endif %}
         {% endif %}
@@ -58,7 +71,7 @@
 <nav class="mt-3"><ul class="pagination">
   {% for p in pagination.iter_pages() %}
     {% if p %}<li class="page-item {{ 'active' if p == pagination.page }}">
-      <a class="page-link" href="{{ url_for('main.liste_anciens', page=p, q=filtres.q, ile=filtres.ile, statut=filtres.statut, annee=filtres.annee) }}">{{ p }}</a></li>
+      <a class="page-link" href="{{ url_for('main.liste_anciens', page=p, q=filtres.q, ile=filtres.ile, statut=filtres.statut, annee=filtres.annee, completude=filtres.completude) }}">{{ p }}</a></li>
     {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
   {% endfor %}
 </ul></nav>

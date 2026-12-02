@@ -88,6 +88,12 @@ Depuis les étapes du titrage, on peut **bloquer le dossier** (signaler un probl
 La page **Titrage** (menu) est réservée à l'administrateur, au Directeur, au Domaine et à la Fonction publique (pas aux topographes) ; suit les dossiers par étape (Journal officiel, Plan de bornage, Journal de clôture, À titrer, Titrés), met en avant ceux qui
 revient au compte connecté et affiche le délai passé dans l'étape. À l'étape **Plan de bornage**, le Domaine dépose le **tracé de bornage** (KMZ/KML, versionné) ; une fois l'étape validée, le **Plan de bornage** s'imprime (feuille A3 comme le plan croquis, bornes numérotées et longueurs des côtés sur le dessin, avec le procès-verbal). Un clic sur un dossier ouvre son **suivi de titrage** (étapes, saisie, historique, scans), page indépendante de la fiche complète ; la Fonction publique n'a accès qu'à cette page. `TITRAGE_DELAI_BORNAGE_JOURS` impose, si besoin, un délai minimal entre le Journal officiel et le bornage.
 
+**Anciens dossiers à compléter sur le terrain.** À la numérisation d'un ancien dossier, l'option « Dossier à compléter sur le terrain » le
+rend **incomplet** tant qu'il n'a pas au moins 2 points géométriques (coordonnées GPS relevées par des agents). Les points s'ajoutent depuis la
+fiche du dossier (saisie, clic sur la carte ou position de l'appareil), s'affichent sur la carte du dossier et sur la carte générale (couche
+« Points terrain »), et le dossier devient complet dès que le minimum est atteint. Tant qu'il est incomplet, aucune mutation n'est possible ;
+la liste des anciens dossiers signale les dossiers incomplets (filtre et pastille). Un point n'est jamais supprimé : il est retiré avec un motif.
+
 Règles transversales :
 
 - **Une île par compte** : sauf l'administrateur, chaque compte ne voit que les informations de son île (dossiers, propriétaires,
